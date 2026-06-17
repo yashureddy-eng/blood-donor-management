@@ -28,7 +28,7 @@
                     {% endfor %}
                 </select>
             </label>
-            <label>Contact<input type="text" name="contact_number" required></label>
+            <label>Contact (digits only, 7–15 chars)<input type="text" name="contact_number" pattern="\d{7,15}" title="Digits only, 7–15 characters" required></label>
             <label style="grid-column: 1 / -1;">Address<textarea name="address" rows="2" required></textarea></label>
             <label>Last donation<input type="date" name="last_donation_date"></label>
             <label style="grid-column: 1 / -1;">Health conditions<textarea name="health_conditions" rows="2"></textarea></label>
@@ -37,7 +37,27 @@
     </form>
 </div>
 
-<h2>All donors</h2>
+<h2>Search / filter donors</h2>
+<form method="get" action="{% url 'donors' %}" class="form-card" style="padding: 1rem;">
+    <div class="form-grid">
+        <label>Blood group
+            <select name="blood_group">
+                <option value="">All groups</option>
+                {% for value, label in blood_groups %}
+                <option value="{{ value }}" {% if selected_blood_group == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label style="display:flex;align-items:center;gap:0.5rem;">
+            <input type="checkbox" name="show_inactive" value="1" {% if show_inactive %}checked{% endif %}>
+            Include inactive donors
+        </label>
+    </div>
+    <p><button type="submit" class="btn btn-secondary">Apply filter</button>
+       <a href="{% url 'donors' %}" class="btn btn-outline">Clear</a></p>
+</form>
+
+<h2>{% if show_inactive %}All donors{% else %}Active donors{% endif %}{% if selected_blood_group %} — {{ selected_blood_group }}{% endif %}</h2>
 <table class="data-table">
     <thead>
         <tr>
@@ -69,9 +89,10 @@
                         <option value="{{ value }}" {% if donor.blood_group == value %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
-                    <input type="text" name="contact_number" value="{{ donor.contact_number }}" required>
+                    <input type="text" name="contact_number" value="{{ donor.contact_number }}" pattern="\d{7,15}" title="Digits only, 7–15 characters" required>
                     <input type="text" name="address" value="{{ donor.address }}" required>
-                    <input type="date" name="last_donation_date" value="{{ donor.last_donation_date|date:'Y-m-d' }}">
+                    {# Leaving this blank keeps the existing date; fill it only to change it. #}
+                    <input type="date" name="last_donation_date" value="{{ donor.last_donation_date|date:'Y-m-d' }}" placeholder="Leave blank to keep existing">
                     <input type="text" name="health_conditions" value="{{ donor.health_conditions }}">
                     <button type="submit" class="btn btn-primary">Update</button>
                 </form>

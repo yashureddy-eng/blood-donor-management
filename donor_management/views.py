@@ -12,6 +12,9 @@ from blockchain_logic.blockchain import blood_blockchain
 from .models import BLOOD_GROUPS, BloodDonation, BloodRequest, BloodStock, Donor, Patient
 from .services import approve_donation, approve_request_with_priority, expire_old_stock, log_critical_event
 
+# Valid status values accepted by blood_request_status_view.
+_VALID_REQUEST_STATUSES = {"approved", "rejected"}
+
 
 def home(request):
     if request.user.is_authenticated:
@@ -37,17 +40,38 @@ def dashboard(request):
 
 @login_required(login_url="/login/")
 def donor_list_view(request):
-    donors = Donor.objects.all().order_by("-created_at")
-    return render(request, "donor_list.html", {"donors": donors, "blood_groups": BLOOD_GROUPS})
+    # Filter by blood group and/or active status when query params are provided.
+    blood_group = request.GET.get("blood_group", "").strip()
+    show_inactive = request.GET.get("show_inactive", "") == "1"
+
+    donors = Donor.objects.order_by("-created_at")
+    if not show_inactive:
+        donors = donors.filter(is_active=True)
+    if blood_group:
+        donors = donors.filter(blood_group=blood_group)
+
+    return render(
+        request,
+        "donor_list.html",
+        {
+            "donors": donors,
+            "blood_groups": BLOOD_GROUPS,
+            "selected_blood_group": blood_group,
+            "show_inactive": show_inactive,
+        },
+    )
 
 
 @login_required(login_url="/login/")
 def donor_create_view(request):
     if request.method == "POST":
         try:
+            age_raw = request.POST.get("age", "").strip()
+            if not age_raw:
+                raise ValueError("Age is required.")
             donor = Donor(
                 full_name=request.POST.get("full_name", "").strip(),
-                age=int(request.POST.get("age", 0)),
+                age=int(age_raw),
                 blood_group=request.POST.get("blood_group", "").strip(),
                 contact_number=request.POST.get("contact_number", "").strip(),
                 address=request.POST.get("address", "").strip(),
@@ -69,14 +93,20 @@ def donor_update_view(request, donor_id):
     donor = get_object_or_404(Donor, pk=donor_id)
     if request.method == "POST":
         try:
+            age_raw = request.POST.get("age", "").strip()
+            if not age_raw:
+                raise ValueError("Age is required.")
             donor.full_name = request.POST.get("full_name", donor.full_name).strip()
-            donor.age = int(request.POST.get("age", donor.age))
+            donor.age = int(age_raw)
             donor.blood_group = request.POST.get("blood_group", donor.blood_group).strip()
             donor.contact_number = request.POST.get("contact_number", donor.contact_number).strip()
             donor.address = request.POST.get("address", donor.address).strip()
             donor.health_conditions = request.POST.get("health_conditions", donor.health_conditions).strip()
-            last_donation = request.POST.get("last_donation_date", "")
-            donor.last_donation_date = datetime.strptime(last_donation, "%Y-%m-%d").date() if last_donation else None
+            last_donation = request.POST.get("last_donation_date", "").strip()
+            # Only update the date when a value is explicitly provided; an
+            # empty field means "leave the existing date unchanged".
+            if last_donation:
+                donor.last_donation_date = datetime.strptime(last_donation, "%Y-%m-%d").date()
             donor.full_clean()
             donor.save()
             messages.success(request, "Donor updated successfully.")
@@ -105,9 +135,14 @@ def donation_list_view(request):
 @login_required(login_url="/login/")
 def donation_create_view(request):
     if request.method == "POST":
-        donor = get_object_or_404(Donor, pk=request.POST.get("donor_id"))
-        units = int(request.POST.get("units", 1))
         try:
+            donor = get_object_or_404(Donor, pk=request.POST.get("donor_id"))
+            units_raw = request.POST.get("units", "").strip()
+            if not units_raw:
+                raise ValueError("Units is required.")
+            units = int(units_raw)
+            if units < 1:
+                raise ValueError("Units must be at least 1.")
             eligible, reason = donor.can_donate_now()
             if not eligible:
                 raise ValidationError(reason)
@@ -143,11 +178,17 @@ def blood_requests_view(request):
 def blood_request_create_view(request):
     if request.method == "POST":
         try:
+            units_raw = request.POST.get("units_required", "").strip()
+            if not units_raw:
+                raise ValueError("Units required is missing.")
+            units_required = int(units_raw)
+            if units_required < 1:
+                raise ValueError("Units required must be at least 1.")
             blood_request = BloodRequest.objects.create(
                 patient_name=request.POST.get("patient_name", "").strip(),
                 hospital_name=request.POST.get("hospital_name", "").strip(),
                 blood_group=request.POST.get("blood_group", "").strip(),
-                units_required=int(request.POST.get("units_required", 0)),
+                units_required=units_required,
                 priority=request.POST.get("priority", "Normal"),
                 notes=request.POST.get("notes", "").strip(),
             )
@@ -161,20 +202,23 @@ def blood_request_create_view(request):
                 },
             )
             messages.success(request, "Blood request created successfully.")
-        except ValueError as exc:
+        except (ValueError, ValidationError) as exc:
             messages.error(request, f"Invalid request input: {exc}")
     return redirect("requests")
 
 
 @login_required(login_url="/login/")
 def blood_request_status_view(request, request_id, status):
+    # Validate the status value from the URL *before* touching the database.
+    # The URL pattern accepts any string, so we must whitelist explicitly.
+    if status.lower() not in _VALID_REQUEST_STATUSES:
+        messages.error(request, "Invalid status.")
+        return redirect("requests")
+
     blood_request = get_object_or_404(BloodRequest, pk=request_id)
     if request.method == "POST":
-        status = status.capitalize()
-        if status not in ["Approved", "Rejected"]:
-            messages.error(request, "Invalid status.")
-            return redirect("requests")
-        if status == "Approved":
+        normalised_status = status.capitalize()
+        if normalised_status == "Approved":
             try:
                 approve_request_with_priority(blood_request)
                 messages.success(request, "Request approved and blood issued.")
@@ -208,11 +252,23 @@ def stock_list_view(request):
 def stock_create_view(request):
     if request.method == "POST":
         try:
-            collection_date = datetime.strptime(request.POST.get("collection_date"), "%Y-%m-%d").date()
-            expiry_date = datetime.strptime(request.POST.get("expiry_date"), "%Y-%m-%d").date()
+            collection_date_raw = request.POST.get("collection_date", "").strip()
+            expiry_date_raw = request.POST.get("expiry_date", "").strip()
+            units_raw = request.POST.get("units", "").strip()
+            if not collection_date_raw:
+                raise ValueError("Collection date is required.")
+            if not expiry_date_raw:
+                raise ValueError("Expiry date is required.")
+            if not units_raw:
+                raise ValueError("Units is required.")
+            units = int(units_raw)
+            if units < 1:
+                raise ValueError("Units must be at least 1.")
+            collection_date = datetime.strptime(collection_date_raw, "%Y-%m-%d").date()
+            expiry_date = datetime.strptime(expiry_date_raw, "%Y-%m-%d").date()
             stock = BloodStock(
-                blood_group=request.POST.get("blood_group"),
-                units=int(request.POST.get("units", 0)),
+                blood_group=request.POST.get("blood_group", "").strip(),
+                units=units,
                 collection_date=collection_date,
                 expiry_date=expiry_date,
                 testing_status=request.POST.get("testing_status", "Pending"),

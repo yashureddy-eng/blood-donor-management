@@ -48,6 +48,24 @@ def approve_donation(donation, approved_by, testing_status):
     if donation.status != "Pending":
         raise ValidationError("Only pending donations can be processed.")
     ensure_donor_eligible(donation.donor)
+    # Guard against a race condition where two pending donations for the same
+    # donor are approved in quick succession.  After the first approval the
+    # donor's last_donation_date is updated, so a second approval within the
+    # same transaction window would bypass the 90-day check.  We explicitly
+    # reject any second approval attempt here.
+    already_approved_today = (
+        BloodDonation.objects.filter(
+            donor=donation.donor,
+            status="Approved",
+        )
+        .exclude(pk=donation.pk)
+        .exists()
+    )
+    if already_approved_today:
+        raise ValidationError(
+            "This donor already has an approved donation on record. "
+            "They must wait 90 days before donating again."
+        )
 
     donation.status = "Approved" if testing_status == "Safe" else "Rejected"
     donation.testing_status = testing_status
