@@ -25,12 +25,21 @@ class BloodBlockchain:
                 self.chain = []
 
     def _ensure_current_hashes(self):
-        """Backfill current_hash for legacy JSON blocks (old schema had proof, no current_hash)."""
+        """Backfill current_hash for legacy JSON blocks (old schema had proof, no current_hash).
+
+        The hash must be computed from the block *without* the current_hash
+        field present, mirroring what create_block does: it builds the block
+        dict first (no current_hash key), hashes it, then stores the result
+        under current_hash.  Computing the hash *after* inserting current_hash
+        would produce a self-referential digest that can never be verified.
+        """
         changed = False
         for block in self.chain:
             if not block.get("current_hash"):
-                # Same rule as create_block: digest = SHA256(JSON(block)) before current_hash existed
-                block["current_hash"] = self.hash(block)
+                # Build a copy that excludes current_hash, exactly as the
+                # block looked when it was originally created.
+                block_without_hash = {k: v for k, v in block.items() if k != "current_hash"}
+                block["current_hash"] = self.hash(block_without_hash)
                 changed = True
         if changed:
             self._save_chain()

@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.contrib.auth.models import User
@@ -35,6 +36,11 @@ class Donor(models.Model):
             raise ValidationError("Donor age must be between 18 and 60.")
         if self.last_donation_date and self.last_donation_date > timezone.now().date():
             raise ValidationError("Last donation date cannot be in the future.")
+        # Validate contact number: digits only, 7–15 characters.
+        if not re.fullmatch(r"\d{7,15}", self.contact_number):
+            raise ValidationError(
+                "Contact number must contain only digits and be 7–15 characters long."
+            )
 
     def can_donate_now(self):
         if not self.last_donation_date:
@@ -121,7 +127,19 @@ class BloodRequest(models.Model):
     notes = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
-        ordering = ["-priority", "request_date"]
+        # Use a CASE-based ordering so Emergency always sorts before Normal.
+        # A plain string sort on "-priority" puts "Normal" before "Emergency"
+        # (N > E alphabetically), which is the opposite of the intended
+        # emergency-first behaviour.
+        ordering = [
+            models.Case(
+                models.When(priority="Emergency", then=0),
+                models.When(priority="Normal", then=1),
+                default=2,
+                output_field=models.IntegerField(),
+            ),
+            "request_date",
+        ]
 
     def __str__(self):
         return f"{self.patient_name} ({self.priority})"
