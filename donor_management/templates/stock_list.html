@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Blood stock — Blood System{% endblock %}
+
+{% block content %}
+<h1>Blood stock (batches)</h1>
+<div class="page-actions">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline">Home / Dashboard</a>
+    <a href="{% url 'stock' %}" class="btn btn-secondary">Stock list</a>
+</div>
+
+<div class="form-card">
+    <h2>Add batch</h2>
+    <form method="post" action="{% url 'stock_create' %}">
+        {% csrf_token %}
+        <div class="form-grid">
+            <label>Blood group
+                <select name="blood_group" required>
+                    <option value="">Select</option>
+                    {% for value, label in blood_groups %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Units<input type="number" min="1" name="units" required></label>
+            <label>Collection date<input type="date" name="collection_date" required></label>
+            <label>Expiry date<input type="date" name="expiry_date" required></label>
+            <label>Testing
+                <select name="testing_status">
+                    <option value="Pending">Pending</option>
+                    <option value="Safe">Safe</option>
+                    <option value="Unsafe">Unsafe</option>
+                </select>
+            </label>
+        </div>
+        <p><button type="submit" class="btn btn-primary">Add batch</button></p>
+    </form>
+</div>
+
+<h2>Current inventory</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Group</th>
+            <th>Units</th>
+            <th>Collected</th>
+            <th>Expires</th>
+            <th>Testing</th>
+            <th>Expired flag</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for stock in stocks %}
+        <tr>
+            <td>{{ stock.blood_group }}</td>
+            <td>{{ stock.units }}</td>
+            <td>{{ stock.collection_date }}</td>
+            <td>{{ stock.expiry_date }}</td>
+            <td>{{ stock.testing_status }}</td>
+            <td>{% if stock.is_expired %}Yes{% else %}No{% endif %}</td>
+            <td>
+                <form method="post" action="{% url 'stock_update' stock.id %}" class="inline-form">
+                    {% csrf_token %}
+                    <input type="number" min="0" name="units" value="{{ stock.units }}" required>
+                    <select name="testing_status">
+                        <option value="Pending" {% if stock.testing_status == 'Pending' %}selected{% endif %}>Pending</option>
+                        <option value="Safe" {% if stock.testing_status == 'Safe' %}selected{% endif %}>Safe</option>
+                        <option value="Unsafe" {% if stock.testing_status == 'Unsafe' %}selected{% endif %}>Unsafe</option>
+                    </select>
+                    <label><input type="checkbox" name="is_expired" {% if stock.is_expired %}checked{% endif %}> Expired</label>
+                    <button type="submit" class="btn btn-primary">Update</button>
+                </form>
+                <form method="post" action="{% url 'stock_delete' stock.id %}" class="inline-form" onsubmit="return confirm('Delete batch?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7">No stock batches.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

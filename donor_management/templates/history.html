@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}Blockchain — Blood System{% endblock %}
+
+{% block content %}
+<h1>Blockchain ledger</h1>
+<div class="page-actions">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline">Home / Dashboard</a>
+    <a href="{% url 'history' %}" class="btn btn-secondary">Refresh ledger view</a>
+</div>
+
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Time</th>
+            <th>Previous hash</th>
+            <th>Current hash</th>
+            <th>Data</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for chain_block in chain %}
+        <tr>
+            <td>{{ chain_block.index }}</td>
+            <td>{{ chain_block.timestamp }}</td>
+            <td style="word-break: break-all; font-size: 0.75rem;">{{ chain_block.previous_hash }}</td>
+            <td style="word-break: break-all; font-size: 0.75rem;">{{ chain_block.current_hash }}</td>
+            <td style="word-break: break-word; font-size: 0.85rem;">{{ chain_block.data }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">No blocks yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

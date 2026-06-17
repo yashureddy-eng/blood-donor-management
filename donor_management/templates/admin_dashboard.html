@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard — Blood System{% endblock %}
+
+{% block content %}
+<h1>Blood Bank Dashboard</h1>
+<div class="page-actions">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline">Home / Dashboard</a>
+</div>
+
+<div class="card-container">
+    <div class="card">
+        <h3>Total Donors</h3>
+        <p>{{ total_donors }}</p>
+    </div>
+    <div class="card">
+        <h3>Total Blood Units (safe)</h3>
+        <p>{{ total_units }}</p>
+    </div>
+    <div class="card">
+        <h3>Approved Requests</h3>
+        <p>{{ approved_requests }}</p>
+    </div>
+    <div class="card">
+        <h3>Pending Emergency</h3>
+        <p>{{ pending_emergency_requests }}</p>
+    </div>
+</div>
+
+<h2>Stock overview</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Blood Group</th>
+            <th>Units</th>
+            <th>Expiry</th>
+            <th>Testing</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for stock in stock_list %}
+        <tr>
+            <td><strong>{{ stock.blood_group }}</strong></td>
+            <td>{{ stock.units }}</td>
+            <td>{{ stock.expiry_date }}</td>
+            <td>{{ stock.testing_status }}</td>
+            <td>{% if stock.is_expired %}Expired{% else %}Active{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="5">No stock data. Add batches under <a href="{% url 'stock' %}">Blood Stock</a>.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

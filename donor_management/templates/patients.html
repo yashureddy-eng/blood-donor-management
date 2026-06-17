@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Patients — Blood System{% endblock %}
+
+{% block back_link %}
+<a href="{% url 'requests' %}" class="btn btn-secondary">Blood requests</a>
+{% endblock %}
+
+{% block content %}
+<h1>Patients registry</h1>
+<div class="page-actions">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline">Home / Dashboard</a>
+    <a href="{% url 'patients' %}" class="btn btn-secondary">Patients list</a>
+</div>
+
+<div class="form-card">
+    <h2>Add patient</h2>
+    <form method="post" action="{% url 'patient_create' %}">
+        {% csrf_token %}
+        <div class="form-grid">
+            <label>Full name<input type="text" name="full_name" required></label>
+            <label>Hospital<input type="text" name="hospital_name" required></label>
+            <label>Blood group
+                <select name="blood_group" required>
+                    <option value="">Select</option>
+                    {% for value, label in blood_groups %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+        </div>
+        <p><button type="submit" class="btn btn-primary">Save patient</button></p>
+    </form>
+</div>
+
+<h2>All patients</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Hospital</th>
+            <th>Blood group</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in patients %}
+        <tr>
+            <td>{{ p.full_name }}</td>
+            <td>{{ p.hospital_name }}</td>
+            <td>{{ p.blood_group }}</td>
+            <td>
+                <form method="post" action="{% url 'patient_update' p.id %}" class="inline-form">
+                    {% csrf_token %}
+                    <input type="text" name="full_name" value="{{ p.full_name }}" required>
+                    <input type="text" name="hospital_name" value="{{ p.hospital_name }}" required>
+                    <select name="blood_group" required>
+                        {% for value, label in blood_groups %}
+                        <option value="{{ value }}" {% if p.blood_group == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-primary">Update</button>
+                </form>
+                <form method="post" action="{% url 'patient_delete' p.id %}" class="inline-form" onsubmit="return confirm('Remove patient record?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">No patients recorded. Add above or create blood requests with patient names.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

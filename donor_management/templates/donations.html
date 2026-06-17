@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}Donations — Blood System{% endblock %}
+
+{% block back_link %}
+<a href="{% url 'donors' %}" class="btn btn-secondary">Donors</a>
+{% endblock %}
+
+{% block content %}
+<h1>Blood donation workflow</h1>
+<div class="page-actions">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline">Home / Dashboard</a>
+    <a href="{% url 'donation_list' %}" class="btn btn-secondary">Donations queue</a>
+</div>
+
+<div class="form-card">
+    <h2>New donation request</h2>
+    <form method="post" action="{% url 'donation_create' %}">
+        {% csrf_token %}
+        <div class="form-grid">
+            <label>Donor
+                <select name="donor_id" required>
+                    <option value="">Select donor</option>
+                    {% for donor in donors %}
+                    <option value="{{ donor.id }}">{{ donor.full_name }} ({{ donor.blood_group }})</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Units<input type="number" min="1" name="units" value="1" required></label>
+        </div>
+        <p><button type="submit" class="btn btn-primary">Create donation</button></p>
+    </form>
+</div>
+
+<h2>Queue (doctor / admin)</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Donor</th>
+            <th>Group</th>
+            <th>Units</th>
+            <th>Status</th>
+            <th>Testing</th>
+            <th>Requested</th>
+            <th>Process</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in donations %}
+        <tr>
+            <td>{{ item.donor.full_name }}</td>
+            <td>{{ item.donor.blood_group }}</td>
+            <td>{{ item.units }}</td>
+            <td>{{ item.status }}</td>
+            <td>{{ item.testing_status }}</td>
+            <td>{{ item.requested_on }}</td>
+            <td>
+                {% if item.status == 'Pending' %}
+                <form method="post" action="{% url 'donation_process' item.id %}" class="inline-form">
+                    {% csrf_token %}
+                    <input type="text" name="approved_by" placeholder="Approver name" required>
+                    <select name="testing_status" required>
+                        <option value="Safe">Safe</option>
+                        <option value="Unsafe">Unsafe</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">Process</button>
+                </form>
+                {% else %}
+                <span>Done</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7">No donations in queue.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

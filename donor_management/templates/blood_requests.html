@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Blood requests — Blood System{% endblock %}
+
+{% block back_link %}
+<a href="{% url 'patients' %}" class="btn btn-secondary">Patients</a>
+{% endblock %}
+
+{% block content %}
+<h1>Blood requests</h1>
+<div class="page-actions">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline">Home / Dashboard</a>
+    <a href="{% url 'requests' %}" class="btn btn-secondary">Requests list</a>
+</div>
+
+<div class="form-card">
+    <h2>Create request</h2>
+    <form method="post" action="{% url 'blood_request_create' %}">
+        {% csrf_token %}
+        <div class="form-grid">
+            <label>Patient name<input type="text" name="patient_name" required></label>
+            <label>Hospital<input type="text" name="hospital_name" required></label>
+            <label>Blood group
+                <select name="blood_group" required>
+                    <option value="">Select</option>
+                    {% for value, label in blood_groups %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Units required<input type="number" min="1" name="units_required" required></label>
+            <label>Priority
+                <select name="priority">
+                    <option value="Normal">Normal</option>
+                    <option value="Emergency">Emergency</option>
+                </select>
+            </label>
+            <label style="grid-column: 1 / -1;">Notes<input type="text" name="notes" placeholder="Clinical note"></label>
+        </div>
+        <p><button type="submit" class="btn btn-primary">Submit request</button></p>
+    </form>
+</div>
+
+<h2>All requests</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Patient</th>
+            <th>Hospital</th>
+            <th>Group</th>
+            <th>Units</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Date</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for req in requests %}
+        <tr>
+            <td>{{ req.patient_name }}</td>
+            <td>{{ req.hospital_name }}</td>
+            <td>{{ req.blood_group }}</td>
+            <td>{{ req.units_required }}</td>
+            <td>{{ req.priority }}</td>
+            <td>{{ req.status }}</td>
+            <td>{{ req.request_date }}</td>
+            <td>
+                {% if req.status == 'Pending' %}
+                <form method="post" action="{% url 'blood_request_status' req.id 'approved' %}" class="inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary">Approve</button>
+                </form>
+                <form method="post" action="{% url 'blood_request_status' req.id 'rejected' %}" class="inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary">Reject</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{% url 'blood_request_delete' req.id %}" class="inline-form" onsubmit="return confirm('Delete?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8">No requests yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

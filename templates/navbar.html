@@ -1,0 +1,23 @@
+{% load static %}
+<nav class="navbar">
+    <a class="navbar-brand" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">Blood Bank</a>
+    <div class="navbar-links">
+        {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}">Dashboard</a>
+        <a href="{% url 'donors' %}">Donors</a>
+        <a href="{% url 'requests' %}">Blood Requests</a>
+        <a href="{% url 'stock' %}">Blood Stock</a>
+        <a href="{% url 'patients' %}">Patients</a>
+        <a href="{% url 'donation_list' %}">Donations</a>
+        <a href="{% url 'history' %}">Blockchain</a>
+        <a href="/admin/" class="nav-admin">Admin Panel</a>
+        <a href="{% url 'dashboard' %}" class="nav-back-site">Back to Site</a>
+        <form method="post" action="{% url 'logout' %}" class="nav-logout-form">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-nav-logout">Logout</button>
+        </form>
+        {% else %}
+        <a href="{% url 'login' %}">Login</a>
+        {% endif %}
+    </div>
+</nav>
